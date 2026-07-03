@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS agent_runtime_workspace_daemon_provider_uidx;
