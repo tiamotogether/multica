@@ -64,6 +64,10 @@ const queryState = vi.hoisted(() => ({
   isLoading: false,
 }));
 
+const queryOptionsSeen = vi.hoisted(() => ({
+  last: null as Record<string, unknown> | null,
+}));
+
 // Track the latest cache-update fn the hook hands to setQueryData so tests
 // can assert what would have been written.
 const cacheUpdates = vi.hoisted(() => ({
@@ -76,10 +80,13 @@ vi.mock("@tanstack/react-query", async () => {
   );
   return {
     ...actual,
-    useQuery: () => ({
-      data: queryState.data,
-      isLoading: queryState.isLoading,
-    }),
+    useQuery: (options: Record<string, unknown>) => {
+      queryOptionsSeen.last = options;
+      return {
+        data: queryState.data,
+        isLoading: queryState.isLoading,
+      };
+    },
     useQueryClient: () => ({
       invalidateQueries: vi.fn(),
       setQueryData: vi.fn((_key: unknown, updater: unknown) => {
@@ -112,7 +119,15 @@ describe("useIssueTimeline", () => {
     wsHandlers.clear();
     queryState.data = [];
     queryState.isLoading = false;
+    queryOptionsSeen.last = null;
     cacheUpdates.last = null;
+  });
+
+  it("polls the timeline as a fallback when websocket delivery is unavailable", () => {
+    renderHook(() => useIssueTimeline("issue-1", "user-1"));
+
+    expect(queryOptionsSeen.last?.refetchInterval).toBe(3000);
+    expect(queryOptionsSeen.last?.refetchIntervalInBackground).toBe(false);
   });
 
   // CommentCard is wrapped in React.memo (perf fix for long timelines, see

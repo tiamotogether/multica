@@ -40,6 +40,8 @@ import { useT } from "../../i18n";
 
 type TLCache = TimelineEntry[];
 
+const TIMELINE_POLL_FALLBACK_MS = 3000;
+
 function commentToTimelineEntry(c: Comment): TimelineEntry {
   return {
     type: "comment",
@@ -63,7 +65,14 @@ export function useIssueTimeline(issueId: string, userId?: string) {
   const { t } = useT("issues");
   const qc = useQueryClient();
 
-  const query = useQuery(issueTimelineOptions(issueId));
+  const query = useQuery({
+    ...issueTimelineOptions(issueId),
+    // WebSocket is still the primary realtime path. This fallback keeps
+    // self-hosted/CDN deployments usable when an edge proxy strips Upgrade
+    // headers and comments would otherwise only appear after manual refresh.
+    refetchInterval: TIMELINE_POLL_FALLBACK_MS,
+    refetchIntervalInBackground: false,
+  });
   const { data, isLoading: loading } = query;
 
   const timeline = useMemo<TimelineEntry[]>(() => data ?? [], [data]);
