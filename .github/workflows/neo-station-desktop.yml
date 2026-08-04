@@ -1,0 +1,87 @@
+name: Neo Station Desktop
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/neo-station-desktop.yml"
+      - "apps/neo-station-desktop/**"
+      - "buf.gen.yaml"
+      - "buf.yaml"
+      - "contracts/local-access-proto/**"
+      - "server/go.mod"
+      - "server/go.sum"
+      - "server/internal/localaccess/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: macos
+          - os: windows-latest
+            target: windows
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps/neo-station-desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.8
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze shared desktop layer
+        run: flutter analyze
+
+      - name: Test shared desktop layer
+        run: flutter test
+
+      - name: Build unsigned development application
+        run: flutter build ${{ matrix.target }} --debug
+
+  local-access:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Setup Buf
+        uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.57.2
+
+      - name: Lint Local Access contract
+        working-directory: .
+        run: buf lint
+
+      - name: Test Local Access
+        run: go test ./internal/localaccess/...
+
+      - name: Cross-compile Windows Named Pipe transport
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: go test -c -o localaccess-transport-windows.test.exe ./internal/localaccess/transport

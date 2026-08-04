@@ -1,0 +1,17 @@
+version: v2
+clean: true
+plugins:
+  - local: protoc-gen-go
+    out: server/internal/localaccess/rpc
+    opt:
+      - paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: server/internal/localaccess/rpc
+    opt:
+      - paths=source_relative
+  - local: protoc-gen-dart
+    out: apps/neo-station-desktop/lib/generated
+    opt:
+      - grpc
+inputs:
+  - directory: contracts/local-access-proto

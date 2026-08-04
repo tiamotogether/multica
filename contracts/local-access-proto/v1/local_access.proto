@@ -1,0 +1,314 @@
+syntax = "proto3";
+
+package gaea.localaccess.v1;
+
+option go_package = "github.com/multica-ai/multica/server/internal/localaccess/rpc/v1;localaccessv1";
+
+import "google/protobuf/timestamp.proto";
+
+// LocalAccess is available only to the signed desktop client through a
+// current-user Unix domain socket or Windows named pipe. No response exposes
+// an absolute filesystem path.
+service LocalAccess {
+  rpc GetHostStatus(GetHostStatusRequest) returns (GetHostStatusResponse);
+  rpc SelectFolder(SelectFolderRequest) returns (SelectFolderResponse);
+  rpc CreateFolderGrant(CreateFolderGrantRequest) returns (CreateFolderGrantResponse);
+  rpc ListFolderGrants(ListFolderGrantsRequest) returns (ListFolderGrantsResponse);
+  rpc RevokeFolderGrant(RevokeFolderGrantRequest) returns (RevokeFolderGrantResponse);
+  rpc PrepareWriteback(PrepareWritebackRequest) returns (PrepareWritebackResponse);
+  rpc GetWritebackPreview(GetWritebackPreviewRequest) returns (GetWritebackPreviewResponse);
+  rpc ApplyWriteback(ApplyWritebackRequest) returns (ApplyWritebackResponse);
+  rpc CancelLocalOperation(CancelLocalOperationRequest) returns (CancelLocalOperationResponse);
+  rpc GetLocalAuditSummary(GetLocalAuditSummaryRequest) returns (GetLocalAuditSummaryResponse);
+}
+
+message RequestMeta {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string ipc_session_ticket = 3;
+  string trace_id = 4;
+  string request_id = 5;
+}
+
+message ResponseMeta {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string trace_id = 3;
+  string request_id = 4;
+}
+
+enum Platform {
+  PLATFORM_UNSPECIFIED = 0;
+  PLATFORM_MACOS = 1;
+  PLATFORM_WINDOWS = 2;
+}
+
+enum HostHealth {
+  HOST_HEALTH_UNSPECIFIED = 0;
+  HOST_HEALTH_HEALTHY = 1;
+  HOST_HEALTH_DEGRADED = 2;
+  HOST_HEALTH_OFFLINE = 3;
+}
+
+enum SignatureState {
+  SIGNATURE_STATE_UNSPECIFIED = 0;
+  SIGNATURE_STATE_VERIFIED = 1;
+  SIGNATURE_STATE_UNVERIFIED = 2;
+  SIGNATURE_STATE_REJECTED = 3;
+}
+
+enum FolderOperation {
+  FOLDER_OPERATION_UNSPECIFIED = 0;
+  FOLDER_OPERATION_READ = 1;
+  FOLDER_OPERATION_MODIFY = 2;
+  FOLDER_OPERATION_CREATE = 3;
+  FOLDER_OPERATION_MOVE = 4;
+  FOLDER_OPERATION_DELETE = 5;
+}
+
+enum FolderGrantState {
+  FOLDER_GRANT_STATE_UNSPECIFIED = 0;
+  FOLDER_GRANT_STATE_PENDING = 1;
+  FOLDER_GRANT_STATE_ACTIVE = 2;
+  FOLDER_GRANT_STATE_REVOKED = 3;
+  FOLDER_GRANT_STATE_EXPIRED = 4;
+  FOLDER_GRANT_STATE_INVALID = 5;
+}
+
+enum WritebackOperation {
+  WRITEBACK_OPERATION_UNSPECIFIED = 0;
+  WRITEBACK_OPERATION_CREATE = 1;
+  WRITEBACK_OPERATION_MODIFY = 2;
+  WRITEBACK_OPERATION_MOVE = 3;
+  WRITEBACK_OPERATION_DELETE = 4;
+}
+
+enum WritebackResult {
+  WRITEBACK_RESULT_UNSPECIFIED = 0;
+  WRITEBACK_RESULT_SUCCEEDED = 1;
+  WRITEBACK_RESULT_CONFLICT = 2;
+  WRITEBACK_RESULT_FAILED = 3;
+  WRITEBACK_RESULT_UNKNOWN = 4;
+}
+
+enum LocalOperationState {
+  LOCAL_OPERATION_STATE_UNSPECIFIED = 0;
+  LOCAL_OPERATION_STATE_PENDING = 1;
+  LOCAL_OPERATION_STATE_RUNNING = 2;
+  LOCAL_OPERATION_STATE_SUCCEEDED = 3;
+  LOCAL_OPERATION_STATE_CONFLICT = 4;
+  LOCAL_OPERATION_STATE_FAILED = 5;
+  LOCAL_OPERATION_STATE_CANCELLED = 6;
+  LOCAL_OPERATION_STATE_UNKNOWN = 7;
+}
+
+message GetHostStatusRequest {
+  RequestMeta meta = 1;
+}
+
+message GetHostStatusResponse {
+  ResponseMeta meta = 1;
+  string host_id = 2;
+  Platform platform = 3;
+  string service_version = 4;
+  uint32 protocol_major = 5;
+  uint32 protocol_minor = 6;
+  repeated string capabilities = 7;
+  SignatureState signature_state = 8;
+  HostHealth health = 9;
+  google.protobuf.Timestamp last_audit_at = 10;
+}
+
+message SelectFolderRequest {
+  RequestMeta meta = 1;
+  string office_id = 2;
+  string work_context_id = 3;
+  string operation_ticket = 4;
+  bool foreground_user_action = 5;
+}
+
+message SelectFolderResponse {
+  ResponseMeta meta = 1;
+  bool cancelled = 2;
+  string selection_token = 3;
+  string display_name = 4;
+  string logical_root_hint = 5;
+  string volume_kind = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+message CreateFolderGrantRequest {
+  RequestMeta meta = 1;
+  string selection_token = 2;
+  string office_id = 3;
+  string work_context_id = 4;
+  string user_id = 5;
+  repeated FolderOperation operations = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  string operation_ticket = 8;
+}
+
+message FolderGrantSummary {
+  string grant_id = 1;
+  string office_id = 2;
+  string work_context_id = 3;
+  string host_id = 4;
+  string logical_root = 5;
+  repeated FolderOperation operations = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  FolderGrantState state = 8;
+  string local_digest = 9;
+  uint64 version = 10;
+}
+
+message CreateFolderGrantResponse {
+  ResponseMeta meta = 1;
+  FolderGrantSummary grant = 2;
+}
+
+message ListFolderGrantsRequest {
+  RequestMeta meta = 1;
+  string office_id = 2;
+  optional string work_context_id = 3;
+  repeated FolderGrantState states = 4;
+}
+
+message ListFolderGrantsResponse {
+  ResponseMeta meta = 1;
+  repeated FolderGrantSummary grants = 2;
+}
+
+message RevokeFolderGrantRequest {
+  RequestMeta meta = 1;
+  string office_id = 2;
+  string grant_id = 3;
+  string reason = 4;
+}
+
+message RevokeFolderGrantResponse {
+  ResponseMeta meta = 1;
+  FolderGrantState state = 2;
+  google.protobuf.Timestamp revoked_at = 3;
+  string local_audit_ref = 4;
+}
+
+message ChangeSetEntry {
+  string logical_path = 1;
+  WritebackOperation operation = 2;
+  optional string from_logical_path = 3;
+  optional string expected_before_hash = 4;
+  optional bytes content = 5;
+  optional string media_type = 6;
+}
+
+message PrepareWritebackRequest {
+  RequestMeta meta = 1;
+  string office_id = 2;
+  string intent_id = 3;
+  string grant_id = 4;
+  string base_revision = 5;
+  string change_set_hash = 6;
+  repeated ChangeSetEntry entries = 7;
+  string operation_ticket = 8;
+}
+
+message WritebackCounts {
+  uint32 created = 1;
+  uint32 modified = 2;
+  uint32 moved = 3;
+  uint32 deleted = 4;
+}
+
+message WritebackPreviewEntry {
+  string logical_path = 1;
+  WritebackOperation operation = 2;
+  optional string from_logical_path = 3;
+  optional string before_hash = 4;
+  optional string after_hash = 5;
+  string media_type = 6;
+  int64 size = 7;
+  optional string text_diff = 8;
+  optional string diff_ref = 9;
+}
+
+message PrepareWritebackResponse {
+  ResponseMeta meta = 1;
+  string preview_id = 2;
+  string preview_digest = 3;
+  uint64 version = 4;
+  WritebackCounts counts = 5;
+  repeated WritebackPreviewEntry first_page = 6;
+  optional string next_cursor = 7;
+  string operation_id = 8;
+}
+
+message GetWritebackPreviewRequest {
+  RequestMeta meta = 1;
+  string preview_id = 2;
+  optional string cursor = 3;
+  uint32 page_size = 4;
+}
+
+message GetWritebackPreviewResponse {
+  ResponseMeta meta = 1;
+  repeated WritebackPreviewEntry entries = 2;
+  optional string next_cursor = 3;
+}
+
+message ApplyWritebackRequest {
+  RequestMeta meta = 1;
+  string office_id = 2;
+  string intent_id = 3;
+  string grant_id = 4;
+  string preview_id = 5;
+  uint64 preview_version = 6;
+  string apply_ticket = 7;
+  string operation_id = 8;
+}
+
+message ApplyWritebackResponse {
+  ResponseMeta meta = 1;
+  WritebackResult result = 2;
+  string result_digest = 3;
+  string safe_summary = 4;
+  string local_audit_ref = 5;
+}
+
+message CancelLocalOperationRequest {
+  RequestMeta meta = 1;
+  string operation_id = 2;
+}
+
+message CancelLocalOperationResponse {
+  ResponseMeta meta = 1;
+  LocalOperationState state = 2;
+}
+
+message GetLocalAuditSummaryRequest {
+  RequestMeta meta = 1;
+  string office_id = 2;
+  optional string work_context_id = 3;
+  optional string grant_id = 4;
+  optional string intent_id = 5;
+  optional string cursor = 6;
+  uint32 page_size = 7;
+}
+
+message LocalAuditRow {
+  string audit_id = 1;
+  string trace_id = 2;
+  string action = 3;
+  string result = 4;
+  string office_id = 5;
+  optional string work_context_id = 6;
+  optional string grant_id = 7;
+  optional string intent_id = 8;
+  string safe_summary = 9;
+  google.protobuf.Timestamp occurred_at = 10;
+}
+
+message GetLocalAuditSummaryResponse {
+  ResponseMeta meta = 1;
+  repeated LocalAuditRow rows = 2;
+  optional string next_cursor = 3;
+}
